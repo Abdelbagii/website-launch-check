@@ -137,6 +137,9 @@ def audit(url: str, *, fetcher=fetch, max_links: int = 15) -> dict:
     def check(code, passed, title, detail, action, priority="medium"):
         findings.append(_finding(code, "pass" if passed else "issue", title, detail, action, priority))
 
+    def not_tested(code, title, detail):
+        findings.append(_finding(code, "not_tested", title, detail, "", "low"))
+
     title = page.title.strip()
     check("title", bool(title), "Page title", title or "No page title found.", "Add a concise, descriptive <title> for this page.", "high")
     check("description", bool(page.description), "Meta description", page.description or "No meta description found.", "Add a short summary that describes this page.")
@@ -145,7 +148,10 @@ def audit(url: str, *, fetcher=fetch, max_links: int = 15) -> dict:
     check("viewport", page.viewport, "Mobile viewport", "Responsive viewport found." if page.viewport else "Responsive viewport not found.", "Add a viewport meta tag with width=device-width.", "high")
     check("language", bool(page.lang.strip()), "Document language", f"Language: {page.lang}" if page.lang else "HTML language not set.", "Set the lang attribute on the <html> element.")
     missing_alt = [image["src"] or "[unnamed image]" for image in page.images if image["alt"] is None]
-    check("image_alt", not missing_alt, "Image descriptions", f"{len(missing_alt)} of {len(page.images)} images lack an alt attribute.", "Add meaningful alt text, or alt=\"\" for decorative images.", "high")
+    if page.images:
+        check("image_alt", not missing_alt, "Image descriptions", f"{len(missing_alt)} of {len(page.images)} images lack an alt attribute.", "Add meaningful alt text, or alt=\"\" for decorative images.", "high")
+    else:
+        not_tested("image_alt", "Image descriptions", "No images were found on this page.")
     check("https", urlparse(base).scheme == "https", "HTTPS", "Page uses HTTPS." if base.startswith("https:") else "Page uses HTTP.", "Serve the website over HTTPS.", "high")
 
     origin_host = urlparse(base).hostname
@@ -154,6 +160,8 @@ def audit(url: str, *, fetcher=fetch, max_links: int = 15) -> dict:
     seen = set()
     for href in page.links:
         absolute = urldefrag(urljoin(base, href))[0]
+        if absolute == urldefrag(base)[0]:
+            continue
         parsed = urlparse(absolute)
         if parsed.scheme not in {"http", "https"}:
             continue
@@ -171,16 +179,22 @@ def audit(url: str, *, fetcher=fetch, max_links: int = 15) -> dict:
         except AuditError as exc:
             checked.append({"url": link, "status": None, "error": str(exc)})
     broken = [item for item in checked if item["error"] or item["status"] >= 400]
-    check("links", not broken, "Internal links", f"Checked {len(checked)} of {len(internal)} unique internal links; {len(broken)} failed.", "Fix or remove broken internal links, then retest.", "high")
+    if checked:
+        check("links", not broken, "Internal links", f"Checked {len(checked)} of {len(internal)} unique internal links; {len(broken)} failed.", "Fix or remove broken internal links, then retest.", "high")
+    else:
+        not_tested("links", "Internal links", "No internal page links were tested.")
 
     issues = sum(item["status"] == "issue" for item in findings)
+    passed = sum(item["status"] == "pass" for item in findings)
+    untested = sum(item["status"] == "not_tested" for item in findings)
     return {
         "url": url,
         "final_url": base,
         "checked_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "score": round(100 * (len(findings) - issues) / len(findings)),
-        "passed": len(findings) - issues,
+        "passed": passed,
         "issues": issues,
+        "not_tested": untested,
+        "pages_scanned": 1,
         "findings": findings,
         "links": checked,
         "external_links_found": external_count,

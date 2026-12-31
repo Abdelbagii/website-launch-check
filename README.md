@@ -33,7 +33,7 @@ Use the automatic report as the opening pass of a website launch review:
 2. Manually review mobile layouts, forms, keyboard use, checkout or booking flows, and copy.
 3. Share the HTML report with prioritized fixes and an agreed retest date.
 
-The app includes a service page at `/service` with a plain-language scope you can adapt for clients. Do not represent the automated score as a guarantee of compliance or search ranking.
+The app includes a service page at `/service` with a plain-language scope you can adapt for clients. Passing checks do not guarantee compliance or search ranking.
 
 ## Tests
 

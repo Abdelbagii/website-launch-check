@@ -32,7 +32,8 @@ class AuditTests(unittest.TestCase):
             return FetchResult(url, 200, "text/html", b'<html><body><img src="x"></body></html>')
         result = audit("http://example.com", fetcher=sparse)
         self.assertEqual(result["issues"], 7)
-        self.assertEqual(result["score"], 12)
+        self.assertEqual(result["not_tested"], 1)
+        self.assertEqual(result["passed"], 0)
 
     def test_rejects_local_addresses_and_bad_scheme(self):
         for url in ("file:///etc/passwd", "http://localhost", "http://127.0.0.1", "http://192.168.1.2"):
@@ -46,6 +47,14 @@ class AuditTests(unittest.TestCase):
         html = render_report(result)
         self.assertNotIn("<script>alert(1)</script>", html)
         self.assertIn("&lt;script&gt;", html)
+
+    def test_in_page_anchor_is_not_counted_as_page_link(self):
+        def anchor_page(url, *, read_body=True):
+            body = b'<html><head><title>Home</title></head><body><a href="#about">About</a></body></html>'
+            return FetchResult(url, 200, "text/html", body)
+        result = audit("https://example.com/", fetcher=anchor_page)
+        self.assertEqual(result["links"], [])
+        self.assertEqual(next(item for item in result["findings"] if item["code"] == "links")["status"], "not_tested")
 
 
 if __name__ == "__main__":
