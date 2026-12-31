@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "website-launch-check"
+version = "0.1.0"
+description = "Website launch audit and client report generator"
+readme = "README.md"
+requires-python = ">=3.10"
+
+[project.scripts]
+launchcheck = "launchcheck.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["launchcheck*"]
+
+[tool.setuptools.package-data]
+launchcheck = ["static/*"]
